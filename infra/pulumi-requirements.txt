@@ -1,0 +1,4 @@
+pulumi
+pulumi_aws
+
+# Install via: pip install -r pulumi-requirements.txt
