@@ -1,0 +1,5 @@
+name: bootstrap-state
+runtime:
+  name: python
+
+description: Bootstrap infrastructure for Pulumi backend
