@@ -1,26 +1,46 @@
 import pulumi
 import pulumi_aws as aws
-import pulumi
 
 from common.config_loader import load_config
-from components.vpc import VpcComponent
-from components.subnet import SubnetComponent
+
+from infra.components.Network.vpc import VpcComponent
+from components.Network.subnet import SubnetComponent
+from infra.components.Network.Igw import IgwComponent
+from infra.components.Network.route_table import RouteTableComponent
+from infra.components.Network.route_table_association import RouteTableAssociationComponent
+from infra.components.Network.private_route_table import PrivateRouteTableComponent
+from infra.components.Network.Eip import EipComponent
+from infra.components.Network.nat import NatGatewayComponent
+from infra.components.iam_role import IamRoleComponent
+from infra.components.iam_instance_profile import InstanceProfileComponent
+from infra.components.security_group import SecurityGroupComponent
+
+# --------------------------------------------------
+# Load Configuration
+# --------------------------------------------------
 
 config = load_config("dev")
 
 aws_provider = aws.Provider(
     "aws-provider",
     region=config["aws"]["region"],
-    profile=config["aws"]["profile"]
+    profile=config["aws"]["profile"],
 )
+
+# --------------------------------------------------
+# VPC
+# --------------------------------------------------
 
 vpc = VpcComponent(
     "dev",
-    cidr_block=config["vpc"]["cidr"]
+    cidr_block=config["vpc"]["cidr"],
 )
 
 pulumi.export("vpc_id", vpc.vpc_id)
 
+# --------------------------------------------------
+# Public Subnets
+# --------------------------------------------------
 
 public_subnets = []
 
@@ -31,12 +51,16 @@ for index, cidr in enumerate(config["vpc"]["public_subnets"]):
         vpc_id=vpc.vpc_id,
         cidr_block=cidr,
         availability_zone=config["vpc"]["availability_zones"][index],
-        public=True
+        public=True,
     )
 
     public_subnets.append(subnet)
 
-    private_subnets = []
+# --------------------------------------------------
+# Private Subnets
+# --------------------------------------------------
+
+private_subnets = []
 
 for index, cidr in enumerate(config["vpc"]["private_subnets"]):
 
@@ -45,55 +69,144 @@ for index, cidr in enumerate(config["vpc"]["private_subnets"]):
         vpc_id=vpc.vpc_id,
         cidr_block=cidr,
         availability_zone=config["vpc"]["availability_zones"][index],
-        public=False
+        public=False,
     )
 
     private_subnets.append(subnet)
 
+# --------------------------------------------------
+# Internet Gateway
+# --------------------------------------------------
+
+igw = IgwComponent(
+    "dev",
+    vpc_id=vpc.vpc_id,
+)
+
+# --------------------------------------------------
+# Public Route Table
+# --------------------------------------------------
+
+public_route_table = RouteTableComponent(
+    "dev",
+    vpc_id=vpc.vpc_id,
+    igw_id=igw.igw_id,
+)
+
+# --------------------------------------------------
+# Route Table Association
+# --------------------------------------------------
+
+public_route_associations = []
+
+for index, subnet in enumerate(public_subnets):
+
+    association = RouteTableAssociationComponent(
+        f"public-rta-{index}",
+        subnet_id=subnet.subnet_id,
+        route_table_id=public_route_table.route_table_id,
+    )
+
+    public_route_associations.append(association)
+
+# --------------------------------------------------
+# Elastic IP
+# --------------------------------------------------
+
+eip = EipComponent("dev")
+
+# --------------------------------------------------
+# NAT Gateway
+# --------------------------------------------------
+
+nat_gateway = NatGatewayComponent(
+    "dev",
+    subnet_id=public_subnets[0].subnet_id,
+    allocation_id=eip.allocation_id,
+)
+
+# --------------------------------------------------
+# Outputs
+# --------------------------------------------------
+
+pulumi.export("igw_id", igw.igw_id)
+pulumi.export("public_route_table_id", public_route_table.route_table_id)
+pulumi.export("nat_gateway_id", nat_gateway.nat_gateway_id)
+pulumi.export("eip_public_ip", eip.public_ip)
+
+#------------------------------------------------------
+#private route table 
+#------------------------------------------------------
 
 
+private_route_table = PrivateRouteTableComponent(
+    "dev",
+    vpc_id=vpc.vpc_id,
+    nat_gateway_id=nat_gateway.nat_gateway_id,
+)
+
+private_route_associations = []
+
+for index, subnet in enumerate(private_subnets):
+
+    association = RouteTableAssociationComponent(
+        f"private-rta-{index}",
+        subnet_id=subnet.subnet_id,
+        route_table_id=private_route_table.route_table_id,
+    )
+
+    private_route_associations.append(association)
+
+pulumi.export(
+    "private_route_table_id",
+    private_route_table.route_table_id,
+)
+#------------------------------------------------------
+# IAM Role
+#------------------------------------------------------
 
 
+iam_role = IamRoleComponent(
+    "dev",
+    service=config["iam"]["role"]["service"],
+    managed_policies=config["iam"]["managed_policies"],
+)
 
+pulumi.export("iam_role_name", iam_role.role_name)
+pulumi.export("iam_role_arn", iam_role.role_arn)
 
+#------------------------------------------------------
+# IAM Instance Profile
+#------------------------------------------------------
+instance_profile = InstanceProfileComponent(
+    "dev",
+    role_name=iam_role.role_name,
+)
 
+#-----------------------------------------------------
+#outputs
+#------------------------------------------------------
+pulumi.export(
+    "instance_profile_name",
+    instance_profile.instance_profile_name,
+)
 
+pulumi.export(
+    "instance_profile_arn",
+    instance_profile.instance_profile_arn,
+)
 
+# --------------------------------------------------
+# Security Group
+# --------------------------------------------------
 
+security_group = SecurityGroupComponent(
+    "dev",
+    vpc_id=vpc.vpc_id,
+    egress_rules=config["security_group"]["egress_rules"],
+)   
 
-#from pathlib import Path
-#import sys
-#import importlib
-#from typing import Callable
-
-
-#def _load_config_loader() -> Callable[[str], dict]:
-#	"""Return the `load_config` callable from `common.config_loader`.
-
-#	Strategy:
-#	1. Try importing `common.config_loader` (works when `pulumi` is on sys.path).
-#	2. If that fails, add the local `pulumi/` package folder to `sys.path` and retry.
-#	"""
-##	try:
-#		module = importlib.import_module("pulumi.common.config_loader")
-##	except Exception:
-#		# Fallback: try to import using a local package path by adding infra/pulumi to sys.path
-#		pulumi_pkg = Path(__file__).resolve().parent / "pulumi"
-#		if not pulumi_pkg.exists():
-##				f"Could not import pulumi.common.config_loader and local pulumi package not found at {pulumi_pkg}"
-#			)
-#		sys.path.insert(0, str(pulumi_pkg))
-#		try:
-#			module = importlib.import_module("common.config_loader")
-#			return module.load_config
-#		except Exception as e:
-####
-#
-#def main() -> None:
-#	load_config = _load_config_loader()
-#	config = load_config("dev")
-#	print(config)
-
-
-#if __name__ == "__main__":
-#	main()
+pulumi.export(
+    "security_group_id",
+    security_group.security_group_id,
+)

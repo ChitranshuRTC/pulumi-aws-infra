@@ -28,5 +28,42 @@ rds:
   username: dbadmin
   password: CHANGEME  # Replace with secret management or Pulumi secret
 
+#------------------------------------------------------
+# IAM Role configuration
+#------------------------------------------------------
 
-# Add other service-specific keys as needed by your components
+iam:
+  role:
+    service: ec2.amazonaws.com
+  managed_policies:
+
+    - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+#------------------------------------------------------
+# security group configuration
+#------------------------------------------------------
+security_group:
+  name: dev-ec2-sg
+  egress:
+    - description: Allow All Outbound
+      from_port: 0
+      to_port: 0
+      protocol: "-1"
+      cidr_blocks:
+        - 0.0.0.0/0
+
+#------------------------------------------------------
+# ec2 instance configuration
+#------------------------------------------------------
+
+ec2:
+
+  name: dev-app-server
+  instance_type: t3.micro
+  root_volume_size: 20
+  subnet_index: 0
+  associate_public_ip: false
+  ami:
+    owners:
+      - "099720109477"
+    name_filter: "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"PULU

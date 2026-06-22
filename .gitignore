@@ -22,3 +22,6 @@ Thumbs.db
 .terraform/
 *.tfstate
 *.tfstate.backup
+state.json
+*.tfstate
+*.tfstate.backup
