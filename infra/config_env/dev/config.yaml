@@ -1,12 +1,37 @@
-# Development environment configuration
+# ======================================================
+# Development Environment Configuration
+# ======================================================
+
 env: dev
+
+project:
+  name: pulumi-aws-infra
+
+# ======================================================
+# AWS Configuration
+# ======================================================
 
 aws:
   region: ap-south-1
   profile: default
 
+#------------------------------------------------------
+# Bootstrap Configuration
+#------------------------------------------------------
+
+bootstrap:
+  state_bucket: rtc-pulumi-state-chitranshu-2026
+
+  kms_key_arn: arn:aws:kms:ap-south-1:947999370414:key/96747eeb-d84b-4731-af09-b023cae2a149
+
+
+# ======================================================
+# VPC Configuration
+# ======================================================
+
 vpc:
   cidr: 10.0.0.0/16
+
   public_subnets:
     - 10.0.1.0/24
     - 10.0.2.0/24
@@ -16,54 +41,158 @@ vpc:
     - 10.0.10.0/24
     - 10.0.11.0/24
     - 10.0.12.0/24
-    
+
   availability_zones:
     - ap-south-1a
     - ap-south-1b
-    - ap-south-1c    
+    - ap-south-1c
+
+# ======================================================
+# RDS Configuration
+# NOTE:
+# Password should be moved to Pulumi Secrets or
+# AWS Secrets Manager in a later step.
+# ======================================================
 
 rds:
   instance_class: t3.micro
   allocated_storage: 20
   username: dbadmin
-  password: CHANGEME  # Replace with secret management or Pulumi secret
+  password: CHANGEME
 
-#------------------------------------------------------
-# IAM Role configuration
-#------------------------------------------------------
+# ======================================================
+# EC2 IAM Role
+# ======================================================
 
 iam:
   role:
     service: ec2.amazonaws.com
-  managed_policies:
 
+  managed_policies:
     - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
 
-#------------------------------------------------------
-# security group configuration
-#------------------------------------------------------
+# ======================================================
+# EC2 Security Group
+# ======================================================
+
 security_group:
   name: dev-ec2-sg
-  egress:
+
+  egress_rules:
     - description: Allow All Outbound
       from_port: 0
       to_port: 0
       protocol: "-1"
+
       cidr_blocks:
         - 0.0.0.0/0
 
-#------------------------------------------------------
-# ec2 instance configuration
-#------------------------------------------------------
+# ======================================================
+# EC2 Instance Configuration
+# ======================================================
 
 ec2:
 
   name: dev-app-server
+
   instance_type: t3.micro
+
   root_volume_size: 20
+
   subnet_index: 0
+
   associate_public_ip: false
+
   ami:
+
     owners:
       - "099720109477"
-    name_filter: "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"PULU
+
+    name_filter: "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+
+# ======================================================
+# Amazon EKS Configuration
+# ======================================================
+
+eks:
+
+  # Kubernetes Version
+  version: "1.31"
+
+  # --------------------------------------------------
+  # Kubernetes API Endpoint Configuration
+  #
+  # Private Access:
+  # Allows communication from resources inside the VPC.
+  #
+  # Public Access:
+  # Allows kubectl access from outside the VPC.
+  # --------------------------------------------------
+
+  endpoint_private_access: true
+
+  endpoint_public_access: true
+
+  # --------------------------------------------------
+  # Enable Control Plane Logs
+  #
+  # These logs are sent to CloudWatch Logs.
+  # Useful for troubleshooting, auditing and monitoring.
+  # --------------------------------------------------
+
+  control_plane_logs:
+    - api
+    - audit
+    - authenticator
+    - controllerManager
+    - scheduler
+
+  # --------------------------------------------------
+  # KMS Configuration
+  #
+  # Used to encrypt Kubernetes Secrets stored in etcd.
+  # --------------------------------------------------
+
+  kms:
+
+    deletion_window_in_days: 30
+
+    enable_key_rotation: true
+
+  # --------------------------------------------------
+  # Managed Node Group Configuration
+  # --------------------------------------------------
+
+  node_group:
+
+    desired_size: 2
+
+    min_size: 2
+
+    max_size: 5
+
+    instance_types:
+      - t3.micro
+
+    disk_size: 50
+
+    ami_type: AL2023_x86_64_STANDARD
+
+    capacity_type: ON_DEMAND
+
+  # --------------------------------------------------
+  # EKS Managed Add-ons
+  #
+  # These will be installed after the cluster
+  # is successfully created.
+  # --------------------------------------------------
+
+  addons:
+
+    coredns: true
+
+    kube_proxy: true
+
+    vpc_cni: true
+
+    pod_identity: true

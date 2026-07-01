@@ -1,40 +1,50 @@
+import os
 import pulumi
 import pulumi_aws as aws
 
 from common.config_loader import load_config
-
-from infra.components.Network.vpc import VpcComponent
+from components.Network.vpc import VpcComponent
 from components.Network.subnet import SubnetComponent
-from infra.components.Network.Igw import IgwComponent
-from infra.components.Network.route_table import RouteTableComponent
-from infra.components.Network.route_table_association import RouteTableAssociationComponent
-from infra.components.Network.private_route_table import PrivateRouteTableComponent
-from infra.components.Network.Eip import EipComponent
-from infra.components.Network.nat import NatGatewayComponent
-from infra.components.iam_role import IamRoleComponent
-from infra.components.iam_instance_profile import InstanceProfileComponent
-from infra.components.security_group import SecurityGroupComponent
+from components.Network.Igw import IgwComponent
+from components.Network.route_table import RouteTableComponent
+from components.Network.route_table_association import RouteTableAssociationComponent
+from components.Network.private_route_table import PrivateRouteTableComponent
+from components.Network.Eip import EipComponent
+from components.Network.nat import NatGatewayComponent
+from components.iam_role import IamRoleComponent
+from components.iam_instance_profile import InstanceProfileComponent
+from components.security_group import SecurityGroupComponent
+from components.ec2 import Ec2Component
+from components.eks.iam.component import EksIamComponent
+from components.eks.kms.component import EksKmsComponent
+from components.eks.security_group.component import EksSecurityGroupComponent
+from common.tags import get_common_tags
+
+
+# --------------------------------------------------
+# Environment
+# --------------------------------------------------
+
+environment = os.getenv("ENV", "dev")
 
 # --------------------------------------------------
 # Load Configuration
 # --------------------------------------------------
 
-config = load_config("dev")
-
-aws_provider = aws.Provider(
-    "aws-provider",
-    region=config["aws"]["region"],
-    profile=config["aws"]["profile"],
-)
+config = load_config(environment)
 
 # --------------------------------------------------
 # VPC
 # --------------------------------------------------
 
 vpc = VpcComponent(
-    "dev",
+    config["env"],
     cidr_block=config["vpc"]["cidr"],
 )
+
+#------------------------------------------------------
+# VPC Outputs
+#------------------------------------------------------
 
 pulumi.export("vpc_id", vpc.vpc_id)
 
@@ -79,7 +89,7 @@ for index, cidr in enumerate(config["vpc"]["private_subnets"]):
 # --------------------------------------------------
 
 igw = IgwComponent(
-    "dev",
+    config["env"],
     vpc_id=vpc.vpc_id,
 )
 
@@ -88,7 +98,7 @@ igw = IgwComponent(
 # --------------------------------------------------
 
 public_route_table = RouteTableComponent(
-    "dev",
+    config["env"],
     vpc_id=vpc.vpc_id,
     igw_id=igw.igw_id,
 )
@@ -113,14 +123,14 @@ for index, subnet in enumerate(public_subnets):
 # Elastic IP
 # --------------------------------------------------
 
-eip = EipComponent("dev")
+eip = EipComponent(config["env"])
 
 # --------------------------------------------------
 # NAT Gateway
 # --------------------------------------------------
 
 nat_gateway = NatGatewayComponent(
-    "dev",
+    config["env"],
     subnet_id=public_subnets[0].subnet_id,
     allocation_id=eip.allocation_id,
 )
@@ -140,7 +150,7 @@ pulumi.export("eip_public_ip", eip.public_ip)
 
 
 private_route_table = PrivateRouteTableComponent(
-    "dev",
+    config["env"],
     vpc_id=vpc.vpc_id,
     nat_gateway_id=nat_gateway.nat_gateway_id,
 )
@@ -165,9 +175,8 @@ pulumi.export(
 # IAM Role
 #------------------------------------------------------
 
-
 iam_role = IamRoleComponent(
-    "dev",
+    config["env"],
     service=config["iam"]["role"]["service"],
     managed_policies=config["iam"]["managed_policies"],
 )
@@ -179,7 +188,7 @@ pulumi.export("iam_role_arn", iam_role.role_arn)
 # IAM Instance Profile
 #------------------------------------------------------
 instance_profile = InstanceProfileComponent(
-    "dev",
+    config["env"],
     role_name=iam_role.role_name,
 )
 
@@ -201,7 +210,7 @@ pulumi.export(
 # --------------------------------------------------
 
 security_group = SecurityGroupComponent(
-    "dev",
+    config["env"],
     vpc_id=vpc.vpc_id,
     egress_rules=config["security_group"]["egress_rules"],
 )   
@@ -209,4 +218,108 @@ security_group = SecurityGroupComponent(
 pulumi.export(
     "security_group_id",
     security_group.security_group_id,
+)
+
+# --------------------------------------------------
+# Ec2 Instance
+# --------------------------------------------------
+
+ec2 = Ec2Component(
+    config["env"],
+
+    subnet_id=
+        private_subnets[
+            config["ec2"]["subnet_index"]
+        ].subnet_id,
+
+    security_group_id=
+        security_group.security_group_id,
+
+    instance_profile_name=
+        instance_profile.instance_profile_name,
+
+    instance_type=
+        config["ec2"]["instance_type"],
+
+    root_volume_size=
+        config["ec2"]["root_volume_size"],
+
+    ami_owner=
+        config["ec2"]["ami"]["owners"][0],
+
+    ami_name_filter=
+        config["ec2"]["ami"]["name_filter"],
+
+    associate_public_ip=
+        config["ec2"]["associate_public_ip"],
+)
+
+# --------------------------------------------------
+# Ec2 Outputs
+# --------------------------------------------------
+
+pulumi.export(
+    "instance_id",
+    ec2.instance_id,
+)
+
+pulumi.export(
+    "private_ip",
+    ec2.private_ip,
+)
+
+pulumi.export(
+    "ami_id",
+    ec2.ami_id,
+)
+
+#--------------------------------------------------
+# eks-iam 
+#-------------------------------------------------
+
+eks_iam = EksIamComponent(
+    "eks-iam",
+    env=config["env"],
+    project=config["project"]["name"],
+)
+
+#--------------------------------------------------
+# kms   
+#-------------------------------------------------
+eks_kms = EksKmsComponent(
+    "eks-kms",
+    env=config["env"],
+    project=config["project"]["name"],
+    deletion_window_in_days=config["eks"]["kms"]["deletion_window_in_days"],
+)
+
+#--------------------------------------------------
+# Kms Outputs
+#-------------------------------------------------
+
+pulumi.export(
+    "eks_kms_key_arn",
+    eks_kms.kms_key_arn
+)
+
+#--------------------------------------------------
+# eks security group
+#-------------------------------------------------
+
+eks_security_group = EksSecurityGroupComponent(
+    "eks-security-group",
+    env=config["env"],
+    project=config["project"]["name"],
+    vpc_id=vpc.vpc_id,
+)
+
+
+pulumi.export(
+    "eks_cluster_security_group_id",
+    eks_security_group.cluster_security_group_id,
+)
+
+pulumi.export(
+    "eks_node_security_group_id",
+    eks_security_group.node_security_group_id,
 )

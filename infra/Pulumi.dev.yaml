@@ -1,2 +1,2 @@
-config:
-  aws:region: ap-south-1
+secretsprovider: awskms://alias/pulumi-secrets?region=ap-south-1
+encryptedkey: AQICAHh9+4VKji1kXzdKzn26ZnGUg7WaZ7o/EwaD4s9s03z/JQF/lfzpeFwfiYKmItJJhsR3AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM7CgKGXURo7ZHID33AgEQgDvGRM3XqDfp1F2ps/05+2Yxqw9PLrdyUz3EE8HGob4t4XAY8AfmLspAXRutfKvnh8VUT2EutGn44ceUrA==

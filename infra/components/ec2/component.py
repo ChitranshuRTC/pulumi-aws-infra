@@ -14,6 +14,7 @@ class Ec2Component(pulumi.ComponentResource):
         root_volume_size,
         ami_owner,
         ami_name_filter,
+        associate_public_ip=False,
         opts: pulumi.ResourceOptions = None,
     ):
 
@@ -24,9 +25,9 @@ class Ec2Component(pulumi.ComponentResource):
             opts,
         )
 
-        # ----------------------------------
-        # Fetch Latest Ubuntu AMI
-        # ----------------------------------
+        # --------------------------------------------------
+        # Ubuntu AMI Lookup
+        # --------------------------------------------------
 
         ubuntu_ami = aws.ec2.get_ami(
             most_recent=True,
@@ -39,9 +40,9 @@ class Ec2Component(pulumi.ComponentResource):
             ],
         )
 
-        # ----------------------------------
+        # --------------------------------------------------
         # EC2 Instance
-        # ----------------------------------
+        # --------------------------------------------------
 
         self.instance = aws.ec2.Instance(
             f"{name}-instance",
@@ -59,15 +60,22 @@ class Ec2Component(pulumi.ComponentResource):
             iam_instance_profile=
                 instance_profile_name,
 
-            associate_public_ip_address=False,
+            associate_public_ip_address=
+                associate_public_ip,
 
-            root_block_device={
-                "volume_size": root_volume_size,
-                "volume_type": "gp3",
-            },
+            root_block_device=
+                aws.ec2.InstanceRootBlockDeviceArgs(
+                    volume_size=root_volume_size,
+                    volume_type="gp3",
+                    encrypted=True,
+                ),
+
+            monitoring=False,
 
             tags={
-                "Name": f"{name}-instance"
+                "Name": f"{name}-instance",
+                "Environment": name,
+                "ManagedBy": "Pulumi",
             },
 
             opts=pulumi.ResourceOptions(
@@ -75,12 +83,20 @@ class Ec2Component(pulumi.ComponentResource):
             ),
         )
 
+        # --------------------------------------------------
+        # Outputs
+        # --------------------------------------------------
+
         self.instance_id = self.instance.id
+
         self.private_ip = self.instance.private_ip
+
+        self.ami_id = ubuntu_ami.id
 
         self.register_outputs(
             {
                 "instance_id": self.instance_id,
                 "private_ip": self.private_ip,
+                "ami_id": self.ami_id,
             }
         )
