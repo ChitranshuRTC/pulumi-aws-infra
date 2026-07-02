@@ -1,12 +1,17 @@
 import pulumi
 import pulumi_aws as aws
 
-state_bucket = aws.s3.Bucket(
-    "pulumi-state",
-    bucket="rtc-pulumi-state-chitranshu-2026"
-)
+config = pulumi.Config()
 
-pulumi.export(
-    "bucket_name",
-    state_bucket.bucket
-)
+bucket_name = config.require("bucketName")
+create_bucket = config.get_bool("createBucket") or False
+
+if create_bucket:
+    bucket = aws.s3.Bucket(
+        "pulumi-state",
+        bucket=bucket_name,
+    )
+else:
+    bucket = aws.s3.get_bucket(bucket=bucket_name)
+
+pulumi.export("bucket_name", bucket_name)

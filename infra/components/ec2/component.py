@@ -14,6 +14,7 @@ class Ec2Component(pulumi.ComponentResource):
         root_volume_size,
         ami_owner,
         ami_name_filter,
+        associate_public_ip_address: bool = False,
         opts: pulumi.ResourceOptions = None,
     ):
 
@@ -59,7 +60,7 @@ class Ec2Component(pulumi.ComponentResource):
             iam_instance_profile=
                 instance_profile_name,
 
-            associate_public_ip_address=False,
+            associate_public_ip_address=associate_public_ip_address,
 
             root_block_device={
                 "volume_size": root_volume_size,

@@ -1,25 +1,30 @@
+import os
+
 import pulumi
 import pulumi_aws as aws
 
 from common.config_loader import load_config
 
-from infra.components.Network.vpc import VpcComponent
+from components.Network.vpc import VpcComponent
 from components.Network.subnet import SubnetComponent
-from infra.components.Network.Igw import IgwComponent
-from infra.components.Network.route_table import RouteTableComponent
-from infra.components.Network.route_table_association import RouteTableAssociationComponent
-from infra.components.Network.private_route_table import PrivateRouteTableComponent
-from infra.components.Network.Eip import EipComponent
-from infra.components.Network.nat import NatGatewayComponent
-from infra.components.iam_role import IamRoleComponent
-from infra.components.iam_instance_profile import InstanceProfileComponent
-from infra.components.security_group import SecurityGroupComponent
+from components.Network.Igw import IgwComponent
+from components.Network.route_table import RouteTableComponent
+from components.Network.route_table_association import RouteTableAssociationComponent
+from components.Network.private_route_table import PrivateRouteTableComponent
+from components.Network.Eip import EipComponent
+from components.Network.nat import NatGatewayComponent
+from components.iam_role import IamRoleComponent
+from components.iam_instance_profile import InstanceProfileComponent
+from components.security_group import SecurityGroupComponent
+
 
 # --------------------------------------------------
 # Load Configuration
 # --------------------------------------------------
 
-config = load_config("dev")
+environment = os.getenv("ENV") or pulumi.get_stack()
+config = load_config(environment)
+project_name = config.get("project", {}).get("name", environment)
 
 aws_provider = aws.Provider(
     "aws-provider",
@@ -32,7 +37,7 @@ aws_provider = aws.Provider(
 # --------------------------------------------------
 
 vpc = VpcComponent(
-    "dev",
+    project_name,
     cidr_block=config["vpc"]["cidr"],
 )
 
@@ -47,7 +52,7 @@ public_subnets = []
 for index, cidr in enumerate(config["vpc"]["public_subnets"]):
 
     subnet = SubnetComponent(
-        f"public-{index}",
+        f"{project_name}-public-{index}",
         vpc_id=vpc.vpc_id,
         cidr_block=cidr,
         availability_zone=config["vpc"]["availability_zones"][index],
@@ -65,7 +70,7 @@ private_subnets = []
 for index, cidr in enumerate(config["vpc"]["private_subnets"]):
 
     subnet = SubnetComponent(
-        f"private-{index}",
+        f"{project_name}-private-{index}",
         vpc_id=vpc.vpc_id,
         cidr_block=cidr,
         availability_zone=config["vpc"]["availability_zones"][index],
@@ -79,7 +84,7 @@ for index, cidr in enumerate(config["vpc"]["private_subnets"]):
 # --------------------------------------------------
 
 igw = IgwComponent(
-    "dev",
+    project_name,
     vpc_id=vpc.vpc_id,
 )
 
@@ -88,9 +93,10 @@ igw = IgwComponent(
 # --------------------------------------------------
 
 public_route_table = RouteTableComponent(
-    "dev",
+    project_name,
     vpc_id=vpc.vpc_id,
     igw_id=igw.igw_id,
+    cidr_block=config["vpc"]["internet_route"]["cidr"],
 )
 
 # --------------------------------------------------
@@ -113,14 +119,14 @@ for index, subnet in enumerate(public_subnets):
 # Elastic IP
 # --------------------------------------------------
 
-eip = EipComponent("dev")
+eip = EipComponent(project_name)
 
 # --------------------------------------------------
 # NAT Gateway
 # --------------------------------------------------
 
 nat_gateway = NatGatewayComponent(
-    "dev",
+    project_name,
     subnet_id=public_subnets[0].subnet_id,
     allocation_id=eip.allocation_id,
 )
@@ -140,9 +146,10 @@ pulumi.export("eip_public_ip", eip.public_ip)
 
 
 private_route_table = PrivateRouteTableComponent(
-    "dev",
+    project_name,
     vpc_id=vpc.vpc_id,
     nat_gateway_id=nat_gateway.nat_gateway_id,
+    cidr_block=config["vpc"]["internet_route"]["cidr"],
 )
 
 private_route_associations = []
@@ -167,7 +174,7 @@ pulumi.export(
 
 
 iam_role = IamRoleComponent(
-    "dev",
+    project_name,
     service=config["iam"]["role"]["service"],
     managed_policies=config["iam"]["managed_policies"],
 )
@@ -179,7 +186,7 @@ pulumi.export("iam_role_arn", iam_role.role_arn)
 # IAM Instance Profile
 #------------------------------------------------------
 instance_profile = InstanceProfileComponent(
-    "dev",
+    project_name,
     role_name=iam_role.role_name,
 )
 
@@ -201,7 +208,7 @@ pulumi.export(
 # --------------------------------------------------
 
 security_group = SecurityGroupComponent(
-    "dev",
+    project_name,
     vpc_id=vpc.vpc_id,
     egress_rules=config["security_group"]["egress_rules"],
 )   

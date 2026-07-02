@@ -1,12 +1,42 @@
-# Development environment configuration
+# --------------------------------------------------
+# Environment
+# --------------------------------------------------
+
 env: dev
+
+project:
+  name: dev
+
+# --------------------------------------------------
+# AWS
+# --------------------------------------------------
 
 aws:
   region: ap-south-1
   profile: default
 
+# --------------------------------------------------
+# Common Tags
+# --------------------------------------------------
+
+tags:
+  Environment: dev
+  Project: Pulumi-EC2
+  ManagedBy: Pulumi
+  Owner: Chitranshu
+
+# --------------------------------------------------
+# VPC
+# --------------------------------------------------
+
 vpc:
   cidr: 10.0.0.0/16
+
+  availability_zones:
+    - ap-south-1a
+    - ap-south-1b
+    - ap-south-1c
+
   public_subnets:
     - 10.0.1.0/24
     - 10.0.2.0/24
@@ -16,35 +46,29 @@ vpc:
     - 10.0.10.0/24
     - 10.0.11.0/24
     - 10.0.12.0/24
-    
-  availability_zones:
-    - ap-south-1a
-    - ap-south-1b
-    - ap-south-1c    
 
-rds:
-  instance_class: t3.micro
-  allocated_storage: 20
-  username: dbadmin
-  password: CHANGEME  # Replace with secret management or Pulumi secret
+  internet_route:
+    cidr: 0.0.0.0/0
 
-#------------------------------------------------------
-# IAM Role configuration
-#------------------------------------------------------
+# --------------------------------------------------
+# IAM
+# --------------------------------------------------
 
 iam:
   role:
     service: ec2.amazonaws.com
-  managed_policies:
 
+  managed_policies:
     - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
 
-#------------------------------------------------------
-# security group configuration
-#------------------------------------------------------
+# --------------------------------------------------
+# Security Group
+# --------------------------------------------------
+
 security_group:
   name: dev-ec2-sg
-  egress:
+
+  egress_rules:
     - description: Allow All Outbound
       from_port: 0
       to_port: 0
@@ -52,18 +76,40 @@ security_group:
       cidr_blocks:
         - 0.0.0.0/0
 
-#------------------------------------------------------
-# ec2 instance configuration
-#------------------------------------------------------
+# --------------------------------------------------
+# EC2
+# --------------------------------------------------
 
 ec2:
-
   name: dev-app-server
+
   instance_type: t3.micro
-  root_volume_size: 20
+
   subnet_index: 0
+
   associate_public_ip: false
+
+  root_volume:
+    size: 20
+    type: gp3
+    encrypted: true
+    delete_on_termination: true
+
   ami:
     owners:
       - "099720109477"
-    name_filter: "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"PULU
+
+    name_filter: ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*
+
+# --------------------------------------------------
+# RDS
+# --------------------------------------------------
+
+rds:
+  instance_class: db.t3.micro
+
+  allocated_storage: 20
+
+  username: dbadmin
+
+  password: CHANGEME

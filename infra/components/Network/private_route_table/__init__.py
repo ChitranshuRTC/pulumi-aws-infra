@@ -1,2 +1,2 @@
-from .component  import PrivateRouteTable
-__all__ = ["PrivateRouteTable"]
+from .component  import PrivateRouteTableComponent
+__all__ = ["PrivateRouteTablecomponent"]
