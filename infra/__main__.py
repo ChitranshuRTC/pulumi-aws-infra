@@ -16,6 +16,12 @@ from components.Network.nat import NatGatewayComponent
 from components.iam_role import IamRoleComponent
 from components.iam_instance_profile import InstanceProfileComponent
 from components.security_group import SecurityGroupComponent
+from components.storage.s3 import S3Component
+from common.tags import get_common_tags
+
+
+
+
 
 
 # --------------------------------------------------
@@ -25,6 +31,7 @@ from components.security_group import SecurityGroupComponent
 environment = os.getenv("ENV") or pulumi.get_stack()
 config = load_config(environment)
 project_name = config.get("project", {}).get("name", environment)
+common_tags = get_common_tags(config)
 
 aws_provider = aws.Provider(
     "aws-provider",
@@ -216,4 +223,19 @@ security_group = SecurityGroupComponent(
 pulumi.export(
     "security_group_id",
     security_group.security_group_id,
+)
+
+#--------------------------------------------------
+#storagre s3
+#--------------------------------------------------
+s3_config = config.get("s3", {})
+
+s3 = S3Component(
+    name=f"{project_name}-storage",
+    bucket_name=s3_config.get("bucket_name", f"{project_name}-storage-bucket"),
+    versioning=s3_config.get("versioning", False),
+    encryption=s3_config.get("encryption", "AES256"),
+    force_destroy=s3_config.get("force_destroy", False),
+    block_public_access=s3_config.get("block_public_access", True),
+    tags=s3_config.get("tags", get_common_tags(config)),
 )

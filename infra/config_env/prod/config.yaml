@@ -70,3 +70,14 @@ ec2:
     owners:
       - "099720109477"
     name_filter: "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"
+
+s3:
+  bucket_name: prod-storage-bucket
+  versioning: false
+  encryption: AES256
+  force_destroy: false
+  block_public_access: true
+  tags:
+    Project: prod
+    Environment: prod
+    ManagedBy: Pulumi

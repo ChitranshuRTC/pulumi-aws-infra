@@ -107,9 +107,20 @@ ec2:
 
 rds:
   instance_class: db.t3.micro
-
   allocated_storage: 20
-
   username: dbadmin
-
   password: CHANGEME
+
+#------------------------------------------------------
+# S3
+#------------------------------------------------------
+s3:
+  bucket_name: rtc-prod-storage
+  versioning: true
+  encryption: KMS
+  force_destroy: false
+  block_public_access: true
+  tags:
+    Project: dev
+    Environment: dev
+    ManagedBy: Pulumi
