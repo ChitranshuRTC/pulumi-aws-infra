@@ -1,4 +1,10 @@
 config:
+  bootstrap-state:project: pulumi-ec2
+  bootstrap-state:environment: dev
   bootstrap-state:bucketName: rtc-pulumi-state-chitranshu-2026
   bootstrap-state:createBucket: "false"
-encryptionsalt: v1:NKxgGzkKDQ8=:v1:1J2gX9dGm4PppChk:1Na3WejMe+0weMLIIn/Ays/5PYYf4w==
+  bootstrap-state:createKms: "true"
+  bootstrap-state:kmsAlias: alias/pulumi-secrets
+  bootstrap-state:kmsDescription: Pulumi Secrets Encryption Key
+  bootstrap-state:kmsDeletionWindow: "7"
+

@@ -61,15 +61,48 @@ pulumi-ec2/
 ├── docs/
 ├── Makefile
 └── README.md
+
+Life Cycle of Bootstrap
+New AWS Account
+        │
+        ▼
+Run Bootstrap
+        │
+        ▼
+Create S3
+        │
+        ▼
+Create KMS
+        │
+        ▼
+Configure Pulumi Backend
+        │
+        ▼
+Bootstrap Finished
+        │
+        ├───────────────┐
+        │               │
+        ▼               ▼
+Developer 1        Developer 2
+        │               │
+        ▼               ▼
+      infra/          infra/
+        │               │
+        ▼               ▼
+Pulumi Preview    Pulumi Preview
+        │               │
+        └───────Uses────┘
+                │
+                ▼
+      Shared S3 Backend
+                │
+                ▼
+          Shared KMS Key
+
 ```
 
 Detailed explanation of every folder is available inside:
 
-```
-docs/04-Project-Structure.md
-```
-
----
 
 # Documentation
 
