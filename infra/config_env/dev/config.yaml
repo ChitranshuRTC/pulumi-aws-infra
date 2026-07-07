@@ -115,7 +115,7 @@ rds:
 # S3
 #------------------------------------------------------
 s3:
-  bucket_name: rtc-prod-storage
+  bucket_name: rtc-dev-storage
   versioning: true
   encryption: KMS
   force_destroy: false
