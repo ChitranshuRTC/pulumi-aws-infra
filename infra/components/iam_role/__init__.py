@@ -1,2 +1,3 @@
-from component import IamRole
-__all__ = ["IamRole"]
+from .component import IamRoleComponent
+
+__all__ = ["IamRoleComponent"]

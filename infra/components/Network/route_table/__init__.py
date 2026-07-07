@@ -1,2 +1,2 @@
-from .componet import RouteTableComponent
+from .component import RouteTableComponent
 __all__ = ["RouteTableComponent"]   

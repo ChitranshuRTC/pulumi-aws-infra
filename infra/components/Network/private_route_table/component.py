@@ -9,6 +9,7 @@ class PrivateRouteTableComponent(pulumi.ComponentResource):
         name: str,
         vpc_id,
         nat_gateway_id,
+        cidr_block: str = "0.0.0.0/0",
         opts: pulumi.ResourceOptions = None,
     ):
 
@@ -24,7 +25,7 @@ class PrivateRouteTableComponent(pulumi.ComponentResource):
             vpc_id=vpc_id,
             routes=[
                 aws.ec2.RouteTableRouteArgs(
-                    cidr_block="0.0.0.0/0",
+                    cidr_block=cidr_block,
                     nat_gateway_id=nat_gateway_id,
                 )
             ],
